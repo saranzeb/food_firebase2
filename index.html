@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firebase Connection Test</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center h-screen">
+
+    <div class="max-w-md w-full p-8 bg-white shadow-lg rounded-xl text-center">
+        <h1 class="text-3xl font-bold text-gray-800 mb-4">Firebase Connection Test</h1>
+        <p id="status-message" class="text-lg font-semibold text-gray-600">Initializing...</p>
+        <div id="loading-spinner" class="mt-4 animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500 mx-auto"></div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        
+        const statusMessage = document.getElementById('status-message');
+        const loadingSpinner = document.getElementById('loading-spinner');
+
+        // Global variables provided by the environment
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        if (!firebaseConfig) {
+            statusMessage.textContent = 'Error! Firebase config not found.';
+            statusMessage.classList.add('text-red-500');
+            loadingSpinner.style.display = 'none';
+            console.error('Error: Firebase configuration (__firebase_config) is missing from the environment.');
+        } else {
+            try {
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                
+                // This listener will fire once the auth state is known
+                onAuthStateChanged(auth, (user) => {
+                    loadingSpinner.style.display = 'none';
+                    if (user) {
+                        statusMessage.textContent = 'Success! Firebase is connected.';
+                        statusMessage.classList.add('text-green-500');
+                        console.log('Firebase connection successful.');
+                        console.log('User ID:', user.uid);
+                    } else {
+                        statusMessage.textContent = 'Error! Authentication failed.';
+                        statusMessage.classList.add('text-red-500');
+                        console.error('Firebase authentication failed. No user object received.');
+                    }
+                });
+
+                // Attempt to sign in
+                if (initialAuthToken) {
+                    console.log('Attempting to sign in with custom token...');
+                    signInWithCustomToken(auth, initialAuthToken)
+                        .then(() => {
+                            console.log('Successfully used custom token for authentication.');
+                        })
+                        .catch((error) => {
+                            console.error('Failed to use custom token. Attempting anonymous sign-in...');
+                            console.error('Error details:', error);
+                            signInAnonymously(auth).catch((anonError) => {
+                                console.error('Anonymous sign-in also failed.');
+                                console.error('Anonymous sign-in error details:', anonError);
+                                loadingSpinner.style.display = 'none';
+                                statusMessage.textContent = 'Error! Both authentication methods failed.';
+                                statusMessage.classList.add('text-red-500');
+                            });
+                        });
+                } else {
+                    console.log('No custom token found. Attempting anonymous sign-in...');
+                    signInAnonymously(auth).catch((anonError) => {
+                        console.error('Anonymous sign-in failed.');
+                        console.error('Anonymous sign-in error details:', anonError);
+                        loadingSpinner.style.display = 'none';
+                        statusMessage.textContent = 'Error! Anonymous sign-in failed.';
+                        statusMessage.classList.add('text-red-500');
+                    });
+                }
+
+            } catch (e) {
+                loadingSpinner.style.display = 'none';
+                statusMessage.textContent = 'Error! Firebase initialization failed.';
+                statusMessage.classList.add('text-red-500');
+                console.error('Error during Firebase initialization:', e);
+            }
+        }
+    </script>
+</body>
+</html>
